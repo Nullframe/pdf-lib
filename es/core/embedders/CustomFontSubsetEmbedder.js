@@ -1,5 +1,6 @@
 import { __awaiter, __extends, __generator } from "tslib";
 import CustomFontEmbedder from '../../core/embedders/CustomFontEmbedder';
+import { addStandaloneTables, } from '../../core/embedders/TrueTypeSubsetTables';
 import PDFHexString from '../../core/objects/PDFHexString';
 import { Cache, mergeUint8Arrays, toHexStringOfMinLength } from '../../utils';
 /**
@@ -50,15 +51,49 @@ var CustomFontSubsetEmbedder = /** @class */ (function (_super) {
         return glyph ? this.glyphIdMap.get(glyph.id) : -1;
     };
     CustomFontSubsetEmbedder.prototype.serializeFont = function () {
-        var _this = this;
-        return new Promise(function (resolve, reject) {
-            var parts = [];
-            _this.subset
-                .encodeStream()
-                .on('data', function (bytes) { return parts.push(bytes); })
-                .on('end', function () { return resolve(mergeUint8Arrays(parts)); })
-                .on('error', function (err) { return reject(err); });
+        return __awaiter(this, void 0, void 0, function () {
+            var subsetFont;
+            var _this = this;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0: return [4 /*yield*/, new Promise(function (resolve, reject) {
+                            var parts = [];
+                            _this.subset
+                                .encodeStream()
+                                .on('data', function (bytes) { return parts.push(bytes); })
+                                .on('end', function () { return resolve(mergeUint8Arrays(parts)); })
+                                .on('error', function (err) { return reject(err); });
+                        })];
+                    case 1:
+                        subsetFont = _a.sent();
+                        // A CFF subset is a bare CFF program with no sfnt wrapper to add tables to.
+                        if (this.isCFF())
+                            return [2 /*return*/, subsetFont];
+                        return [2 /*return*/, addStandaloneTables(subsetFont, this.fontData, this.subsetCmap())];
+                }
+            });
         });
+    };
+    /**
+     * The source font's cmap, restricted to the glyphs in the subset. Read after
+     * the subset is encoded, which is when compound glyphs pull in their
+     * components. Glyphs reached only through layout (ligatures, contextual
+     * alternates) stay unmapped, as they are in the source cmap.
+     */
+    CustomFontSubsetEmbedder.prototype.subsetCmap = function () {
+        var subsetIds = {};
+        this.subset.glyphs.forEach(function (glyphId, subsetId) {
+            subsetIds[glyphId] = subsetId;
+        });
+        var cmap = [];
+        for (var _i = 0, _a = this.font.characterSet; _i < _a.length; _i++) {
+            var codePoint = _a[_i];
+            var subsetId = subsetIds[this.font.glyphForCodePoint(codePoint).id];
+            // Subset id 0 is .notdef, which a cmap never maps to.
+            if (subsetId)
+                cmap.push([codePoint, subsetId]);
+        }
+        return cmap;
     };
     return CustomFontSubsetEmbedder;
 }(CustomFontEmbedder));
