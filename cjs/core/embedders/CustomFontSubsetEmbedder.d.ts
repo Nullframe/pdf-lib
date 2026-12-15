@@ -16,6 +16,13 @@ declare class CustomFontSubsetEmbedder extends CustomFontEmbedder {
     protected isCFF(): boolean;
     protected glyphId(glyph?: Glyph): number;
     protected serializeFont(): Promise<Uint8Array>;
+    /**
+     * The source font's cmap, restricted to the glyphs in the subset. Read after
+     * the subset is encoded, which is when compound glyphs pull in their
+     * components. Glyphs reached only through layout (ligatures, contextual
+     * alternates) stay unmapped, as they are in the source cmap.
+     */
+    private subsetCmap;
 }
 export default CustomFontSubsetEmbedder;
 //# sourceMappingURL=CustomFontSubsetEmbedder.d.ts.map
